@@ -1,6 +1,9 @@
 import Form from 'flarum/common/components/Form';
 import app from 'flarum/admin/app';
-import ExtensionPage from 'flarum/admin/components/ExtensionPage';
+import ExtensionPage, { type ExtensionPageAttrs } from 'flarum/admin/components/ExtensionPage';
+import type { TabItem } from 'flarum/common/components/Tabs';
+import type ItemList from 'flarum/common/utils/ItemList';
+import extractText from 'flarum/common/utils/extractText';
 import Button from 'flarum/common/components/Button';
 import GroupBadge from 'flarum/common/components/GroupBadge';
 import type Group from 'flarum/common/models/Group';
@@ -26,7 +29,6 @@ const POINT_REASONS = [
 
 export default class LeaderboardSettingsPage extends ExtensionPage {
   private rebuilding: boolean = false;
-  private activeTab: string = 'general';
   private expandedSections: Set<string> = new Set(['core']);
   private selectedGroupIds: number[] = [];
   private selectedTagIds: number[] = [];
@@ -35,7 +37,7 @@ export default class LeaderboardSettingsPage extends ExtensionPage {
   private initialPointValues: Record<string, string> = {};
   private initialTagIds: string = '[]';
 
-  oninit(vnode: Mithril.Vnode) {
+  oninit(vnode: Mithril.Vnode<ExtensionPageAttrs, this>) {
     super.oninit(vnode);
     this.initGroupSelection();
     this.initTagSelection();
@@ -96,19 +98,66 @@ export default class LeaderboardSettingsPage extends ExtensionPage {
     return enabledExtensions.includes(id);
   }
 
-  // @TODO: An ExtensionPage that overrides content() keeps the old stacked layout: override pageTabItems() and pageTabContent() to use tabs. https://docs.flarum.org/extend/update-2_x/#admin-settings-sections-and-tabs
-  content() {
+  pageTabItems(): ItemList<TabItem> {
+    const items = super.pageTabItems();
+    const unsavedTabs = this.unsavedTabs();
+    const unsavedLabel = extractText(app.translator.trans('core.admin.extension.unsaved_changes'));
+
+    const addTab = (id: string, icon: string, labelKey: string, priority: number) => {
+      const unsaved = unsavedTabs.has(id);
+
+      items.add(
+        id,
+        {
+          id,
+          label: app.translator.trans(labelKey),
+          icon,
+          indicator: unsaved,
+          indicatorLabel: unsaved ? unsavedLabel : undefined,
+        },
+        priority
+      );
+    };
+
+    addTab('general', 'fas fa-cog', 'huseyinfiliz-leaderboard.admin.tabs.general', 40);
+    addTab('points', 'fas fa-star', 'huseyinfiliz-leaderboard.admin.tabs.points', 30);
+    addTab('exclusions', 'fas fa-ban', 'huseyinfiliz-leaderboard.admin.tabs.exclusions', 20);
+    addTab('maintenance', 'fas fa-wrench', 'huseyinfiliz-leaderboard.admin.tabs.maintenance', 10);
+
+    return items;
+  }
+
+  pageTabContent(tab: string, vnode: Mithril.VnodeDOM<ExtensionPageAttrs, this>): Mithril.Children {
+    let tabContent: Mithril.Children;
+
+    switch (tab) {
+      case 'general':
+        tabContent = this.generalTab();
+        break;
+      case 'points':
+        tabContent = this.pointsTab();
+        break;
+      case 'exclusions':
+        tabContent = this.exclusionsTab();
+        break;
+      case 'maintenance':
+        tabContent = this.maintenanceTab();
+        break;
+      default:
+        return super.pageTabContent(tab, vnode);
+    }
+
     return (
       <div className="LeaderboardSettings">
-        <div className="LeaderboardSettings-header">
-          <div className="LeaderboardSettings-tabs">
-            {this.tabButton('general', 'fas fa-cog', 'huseyinfiliz-leaderboard.admin.tabs.general')}
-            {this.tabButton('points', 'fas fa-star', 'huseyinfiliz-leaderboard.admin.tabs.points')}
-            {this.tabButton('exclusions', 'fas fa-ban', 'huseyinfiliz-leaderboard.admin.tabs.exclusions')}
-            {this.tabButton('maintenance', 'fas fa-wrench', 'huseyinfiliz-leaderboard.admin.tabs.maintenance')}
-          </div>
-        </div>
+        {this.syncAlerts()}
+        <div className="LeaderboardSettings-content">{tabContent}</div>
+      </div>
+    );
+  }
 
+  syncAlerts(): Mithril.Children {
+    return (
+      <>
         {this.pointsChanged && (
           <div className="LeaderboardSettings-syncAlert">
             <i className="fas fa-exclamation-triangle" />
@@ -128,28 +177,7 @@ export default class LeaderboardSettingsPage extends ExtensionPage {
             </Button>
           </div>
         )}
-
-        <div className="LeaderboardSettings-content">
-          {this.activeTab === 'general' && this.generalTab()}
-          {this.activeTab === 'points' && this.pointsTab()}
-          {this.activeTab === 'exclusions' && this.exclusionsTab()}
-          {this.activeTab === 'maintenance' && this.maintenanceTab()}
-        </div>
-      </div>
-    );
-  }
-
-  tabButton(tab: string, iconClass: string, labelKey: string): Mithril.Children {
-    return (
-      <Button
-        className={'Button ' + (this.activeTab === tab ? 'Button--primary' : '')}
-        icon={iconClass}
-        onclick={() => {
-          this.activeTab = tab;
-        }}
-      >
-        {app.translator.trans(labelKey)}
-      </Button>
+      </>
     );
   }
 
@@ -323,8 +351,8 @@ export default class LeaderboardSettingsPage extends ExtensionPage {
   }
 
   tagsExclusionSection(): Mithril.Children {
-    const tagLabel = require('ext:flarum/tags/common/helpers/tagLabel');
-    const sortTags = require('ext:flarum/tags/common/utils/sortTags');
+    const tagLabel = flarum.reg.get('flarum-tags', 'common/helpers/tagLabel');
+    const sortTags = flarum.reg.get('flarum-tags', 'common/utils/sortTags');
 
     const allTags = sortTags(app.store.all('tags'));
     const selectedTags = allTags.filter((t: any) => this.selectedTagIds.includes(Number(t.id())));

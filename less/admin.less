@@ -2,55 +2,9 @@
 @hf-leader-card-radius: 8px;
 @hf-leader-transition-speed: 180ms;
 
-// Admin Settings Page — Tab-based layout (awards-aligned pill style)
+// Admin Settings Page — native Flarum 2.1 tab layout
 .LeaderboardSettings {
-  padding: 20px 25px;
-}
-
-.LeaderboardSettings-header {
-  margin-bottom: 25px;
-}
-
-.LeaderboardSettings-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  background: var(--control-bg);
-  padding: 4px;
-  border-radius: @hf-leader-card-radius;
-
-  .Button {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border: none;
-    border-radius: 6px;
-    padding: 10px 16px;
-    font-size: 14px;
-    font-weight: 600;
-    flex: 1;
-    white-space: nowrap;
-    background: transparent;
-    color: var(--muted-color);
-    transition: all @hf-leader-transition-speed ease;
-
-    .Button-icon {
-      display: inline-block;
-      margin-inline-end: 6px;
-      font-size: 14px;
-    }
-
-    &:hover {
-      color: var(--link-color);
-      background: rgba(0, 0, 0, 0.03);
-    }
-
-    &.Button--primary {
-      color: var(--primary-color);
-      background: var(--body-bg);
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-      font-weight: 700;
-    }
-  }
+  padding: 12px 0;
 }
 
 .LeaderboardSettings-content {

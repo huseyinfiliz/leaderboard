@@ -31,8 +31,8 @@ export default class SelectTagsModal<CustomAttrs extends SelectTagsModalAttrs = 
     // parent before a child tag (a rule meant for discussion tagging, not for
     // picking tags to exclude from the leaderboard). Each row here is an
     // independent checkbox so a sub-tag can be selected on its own.
-    const sortTags = require('ext:flarum/tags/common/utils/sortTags');
-    const tagLabel = require('ext:flarum/tags/common/helpers/tagLabel');
+    const sortTags = flarum.reg.get('flarum-tags', 'common/utils/sortTags');
+    const tagLabel = flarum.reg.get('flarum-tags', 'common/helpers/tagLabel');
     const tags = sortTags(app.store.all('tags'));
 
     return (
