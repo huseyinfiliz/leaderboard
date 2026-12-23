@@ -124,9 +124,7 @@
   padding: 28px 28px 24px;
 
   .LeaderboardPodium-avatar .Avatar {
-    width: 96px;
-    height: 96px;
-    font-size: 38px;
+    .Avatar--size(96px);
   }
 }
 
@@ -136,9 +134,7 @@
   border-top-color: #a0a0a0;
 
   .LeaderboardPodium-avatar .Avatar {
-    width: 76px;
-    height: 76px;
-    font-size: 30px;
+    .Avatar--size(76px);
   }
 }
 
@@ -148,9 +144,7 @@
   border-top-color: #b87333;
 
   .LeaderboardPodium-avatar .Avatar {
-    width: 76px;
-    height: 76px;
-    font-size: 30px;
+    .Avatar--size(76px);
   }
 }
 
@@ -187,10 +181,6 @@
 
 .LeaderboardPodium-avatar {
   margin-bottom: 12px;
-
-  .Avatar {
-    border-radius: 50%;
-  }
 
   img.Avatar {
     object-fit: cover;
@@ -265,7 +255,7 @@
   grid-template-columns: repeat(7, 1fr);
   gap: 10px;
 
-  // Tüm kartların eşit genişlikte olması için
+  // Ensure all cards share equal width
   > * {
     min-width: 0;
   }
@@ -304,10 +294,7 @@
 
 .LeaderboardContenders-avatar {
   .Avatar {
-    width: 52px;
-    height: 52px;
-    font-size: 21px;
-    border-radius: 50%;
+    .Avatar--size(52px);
   }
 
   img.Avatar {
@@ -394,10 +381,7 @@
   flex-shrink: 0;
 
   .Avatar {
-    width: 30px;
-    height: 30px;
-    font-size: 13px;
-    border-radius: 50%;
+    .Avatar--size(30px);
   }
 
   img.Avatar {
@@ -546,9 +530,7 @@
     padding: 20px 16px;
 
     .LeaderboardPodium-avatar .Avatar {
-      width: 72px;
-      height: 72px;
-      font-size: 28px;
+      .Avatar--size(72px);
     }
   }
 
@@ -556,9 +538,7 @@
     order: 2;
 
     .LeaderboardPodium-avatar .Avatar {
-      width: 52px;
-      height: 52px;
-      font-size: 21px;
+      .Avatar--size(52px);
     }
   }
 
@@ -566,9 +546,7 @@
     order: 3;
 
     .LeaderboardPodium-avatar .Avatar {
-      width: 52px;
-      height: 52px;
-      font-size: 21px;
+      .Avatar--size(52px);
     }
   }
 
