@@ -100,16 +100,18 @@ class ContentDeletedListener
             'downvote_received',
         ];
 
+        $affectedUserIds = [];
+
         Post::where('discussion_id', $discussionId)
             ->select('id')
-            ->chunkById(500, function ($posts) use ($postReasons) {
+            ->chunkById(500, function ($posts) use ($postReasons, &$affectedUserIds) {
                 $chunk = $posts->pluck('id')->all();
 
                 if (empty($chunk)) {
                     return;
                 }
 
-                $this->db->transaction(function () use ($chunk, $postReasons) {
+                $chunkAffected = $this->db->transaction(function () use ($chunk, $postReasons) {
                     $rows = LeaderboardPoint::whereIn('subject_id', $chunk)
                         ->where('subject_type', 'post')
                         ->whereIn('reason', $postReasons)
@@ -134,7 +136,15 @@ class ContentDeletedListener
                         ->delete();
 
                     $this->pointService->decrementTotalsBulk($decrements);
+
+                    return array_keys($decrements);
                 });
+
+                foreach ($chunkAffected as $userId) {
+                    $affectedUserIds[$userId] = true;
+                }
             });
+
+        $this->pointService->dispatchPointsUpdatedForUserIds(array_keys($affectedUserIds));
     }
 }

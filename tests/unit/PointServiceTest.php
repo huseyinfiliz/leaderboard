@@ -153,4 +153,38 @@ class PointServiceTest extends TestCase
 
         $this->assertFalse($service->isExcludedByGroup($user));
     }
+
+    #[Test]
+    public function test_decrement_totals_bulk_uses_single_case_update(): void
+    {
+        $cache = m::mock(\Illuminate\Contracts\Cache\Repository::class);
+        $db = m::mock(\Illuminate\Database\ConnectionInterface::class);
+        $db->shouldReceive('getTablePrefix')->once()->andReturn('flarum_');
+        $db->shouldReceive('update')
+            ->once()
+            ->withArgs(function ($sql, $bindings) {
+                return $sql === 'UPDATE flarum_leaderboard_user_totals SET points_total = points_total - (CASE user_id WHEN ? THEN ? WHEN ? THEN ? ELSE 0 END) WHERE user_id IN (?,?)'
+                    && $bindings === [2, 5, 3, -1, 2, 3];
+            })
+            ->andReturn(2);
+
+        $service = new PointService($this->settings, $cache, $db, $this->extensions);
+        $service->decrementTotalsBulk([2 => 5, 3 => -1, 4 => 0]);
+
+        $this->addToAssertionCount(1);
+    }
+
+    #[Test]
+    public function test_decrement_totals_bulk_skips_empty_or_zero_decrements(): void
+    {
+        $cache = m::mock(\Illuminate\Contracts\Cache\Repository::class);
+        $db = m::mock(\Illuminate\Database\ConnectionInterface::class);
+        $db->shouldNotReceive('update');
+
+        $service = new PointService($this->settings, $cache, $db, $this->extensions);
+        $service->decrementTotalsBulk([]);
+        $service->decrementTotalsBulk([1 => 0, 2 => 0]);
+
+        $this->addToAssertionCount(1);
+    }
 }
