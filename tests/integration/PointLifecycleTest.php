@@ -51,6 +51,8 @@ class PointLifecycleTest extends TestCase
     #[Test]
     public function award_and_revoke_update_totals_and_dispatch_events(): void
     {
+        $this->setting('huseyinfiliz-leaderboard.points_daily_login', 5);
+
         $container = $this->app()->getContainer();
         $service = $container->make(PointService::class);
         $events = $container->make(Dispatcher::class);
