@@ -17,7 +17,7 @@
     },
     "require": {
         "php": "^8.2",
-        "flarum/core": "^2.0.0-beta"
+        "flarum/core": "^2.1"
     },
     "suggest": {
         "flarum/likes": "Award points for receiving likes",
@@ -103,8 +103,8 @@
         "analyse:phpstan": "Run PHPStan static analysis."
     },
     "require-dev": {
-        "flarum/testing": "^2.0.0-beta",
-        "flarum/phpstan": "^2.0.0-beta",
+        "flarum/testing": "^2.1",
+        "flarum/phpstan": "^2.1",
         "flarum/likes": "*",
         "flarum/tags": "*",
         "fof/reactions": "*",
