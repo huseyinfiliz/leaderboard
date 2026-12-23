@@ -2,6 +2,7 @@
 
 namespace HuseyinFiliz\Leaderboard\Service;
 
+use Carbon\Carbon;
 use Flarum\Extension\ExtensionManager;
 use Illuminate\Database\ConnectionInterface;
 
@@ -238,9 +239,11 @@ class RecalculateService
             .')'
         );
 
+        $now = Carbon::now()->toDateTimeString();
+
         $sql = "INSERT INTO {$p}leaderboard_points (user_id, reason, subject_id, subject_type, actor_id, created_at)
                 SELECT p.user_id, 'like_received', pl.post_id, 'post', pl.user_id,
-                       COALESCE(pl.created_at, NOW())
+                       COALESCE(pl.created_at, ?)
                 FROM {$p}post_likes pl
                 JOIN {$p}posts p ON p.id = pl.post_id
                 JOIN {$p}users u ON u.id = p.user_id
@@ -254,7 +257,7 @@ class RecalculateService
             .$this->groupExclusionSql($excludedGroupIds, 'p.user_id')
             .$this->tagExclusionSql($excludedTagIds, 'p.discussion_id');
 
-        $this->db->insert($sql);
+        $this->db->insert($sql, [$now]);
     }
 
     private function syncLikeGiven(array $excludedGroupIds, array $excludedTagIds): void
@@ -275,9 +278,11 @@ class RecalculateService
             .')'
         );
 
+        $now = Carbon::now()->toDateTimeString();
+
         $sql = "INSERT INTO {$p}leaderboard_points (user_id, reason, subject_id, subject_type, actor_id, created_at)
                 SELECT pl.user_id, 'like_given', pl.post_id, 'post', pl.user_id,
-                       COALESCE(pl.created_at, NOW())
+                       COALESCE(pl.created_at, ?)
                 FROM {$p}post_likes pl
                 JOIN {$p}posts p ON p.id = pl.post_id
                 JOIN {$p}users u ON u.id = pl.user_id
@@ -290,7 +295,7 @@ class RecalculateService
             .$this->groupExclusionSql($excludedGroupIds, 'pl.user_id')
             .$this->tagExclusionSql($excludedTagIds, 'p.discussion_id');
 
-        $this->db->insert($sql);
+        $this->db->insert($sql, [$now]);
     }
 
     private function syncReactionReceived(array $excludedGroupIds, array $excludedTagIds): void
@@ -312,9 +317,11 @@ class RecalculateService
             .')'
         );
 
+        $now = Carbon::now()->toDateTimeString();
+
         $sql = "INSERT INTO {$p}leaderboard_points (user_id, reason, subject_id, subject_type, actor_id, created_at)
                 SELECT p.user_id, 'reaction_received', pr.post_id, 'post', pr.user_id,
-                       COALESCE(pr.created_at, NOW())
+                       COALESCE(pr.created_at, ?)
                 FROM {$p}post_reactions pr
                 JOIN {$p}posts p ON p.id = pr.post_id
                 JOIN {$p}users u ON u.id = p.user_id
@@ -328,7 +335,7 @@ class RecalculateService
             .$this->groupExclusionSql($excludedGroupIds, 'p.user_id')
             .$this->tagExclusionSql($excludedTagIds, 'p.discussion_id');
 
-        $this->db->insert($sql);
+        $this->db->insert($sql, [$now]);
     }
 
     private function syncReactionGiven(array $excludedGroupIds, array $excludedTagIds): void
@@ -349,9 +356,11 @@ class RecalculateService
             .')'
         );
 
+        $now = Carbon::now()->toDateTimeString();
+
         $sql = "INSERT INTO {$p}leaderboard_points (user_id, reason, subject_id, subject_type, actor_id, created_at)
                 SELECT pr.user_id, 'reaction_given', pr.post_id, 'post', pr.user_id,
-                       COALESCE(pr.created_at, NOW())
+                       COALESCE(pr.created_at, ?)
                 FROM {$p}post_reactions pr
                 JOIN {$p}posts p ON p.id = pr.post_id
                 JOIN {$p}users u ON u.id = pr.user_id
@@ -364,7 +373,7 @@ class RecalculateService
             .$this->groupExclusionSql($excludedGroupIds, 'pr.user_id')
             .$this->tagExclusionSql($excludedTagIds, 'p.discussion_id');
 
-        $this->db->insert($sql);
+        $this->db->insert($sql, [$now]);
     }
 
     private function syncBestAnswer(array $excludedGroupIds, array $excludedTagIds): void
@@ -425,11 +434,13 @@ class RecalculateService
             .')'
         );
 
+        $now = Carbon::now()->toDateTimeString();
+
         $sql = "INSERT INTO {$p}leaderboard_points (user_id, reason, subject_id, subject_type, actor_id, created_at)
                 SELECT p.user_id,
                        CASE WHEN pv.value = 1 THEN 'upvote_received' ELSE 'downvote_received' END,
                        pv.post_id, 'post', pv.user_id,
-                       COALESCE(pv.created_at, NOW())
+                       COALESCE(pv.created_at, ?)
                 FROM {$p}post_votes pv
                 JOIN {$p}posts p ON p.id = pv.post_id
                 JOIN {$p}users u ON u.id = p.user_id
@@ -444,7 +455,7 @@ class RecalculateService
             .$this->groupExclusionSql($excludedGroupIds, 'p.user_id')
             .$this->tagExclusionSql($excludedTagIds, 'p.discussion_id');
 
-        $this->db->insert($sql);
+        $this->db->insert($sql, [$now]);
     }
 
     private function syncBadgeEarned(array $excludedGroupIds): void
@@ -463,8 +474,10 @@ class RecalculateService
             .')'
         );
 
+        $now = Carbon::now()->toDateTimeString();
+
         $sql = "INSERT INTO {$p}leaderboard_points (user_id, reason, subject_id, subject_type, created_at)
-                SELECT ub.user_id, 'badge_earned', ub.badge_id, 'badge', ub.earned_at
+                SELECT ub.user_id, 'badge_earned', ub.badge_id, 'badge', COALESCE(ub.earned_at, ?)
                 FROM {$p}fof_badge_user ub
                 JOIN {$p}users u ON u.id = ub.user_id
                 WHERE NOT EXISTS (
@@ -475,7 +488,7 @@ class RecalculateService
                 ) "
             .$this->groupExclusionSql($excludedGroupIds, 'ub.user_id');
 
-        $this->db->insert($sql);
+        $this->db->insert($sql, [$now]);
     }
 
     // ──────────────────────────────────────────────────────────────

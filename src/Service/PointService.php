@@ -77,15 +77,17 @@ class PointService
                 $query->where('actor_id', $actorId);
             }
 
-            $count = $query->lockForUpdate()->count();
+            $ids = $query->lockForUpdate()->pluck('id');
 
-            if ($count === 0) {
+            if ($ids->isEmpty()) {
                 return;
             }
 
-            $query->delete();
+            foreach ($ids->chunk(500) as $idChunk) {
+                LeaderboardPoint::whereIn('id', $idChunk->all())->delete();
+            }
 
-            $totalPoints = $count * $this->getPointsForReason($reason);
+            $totalPoints = $ids->count() * $this->getPointsForReason($reason);
 
             if ($totalPoints !== 0) {
                 LeaderboardUserTotal::where('user_id', $user->id)
@@ -110,19 +112,73 @@ class PointService
 
             $pointsPerAction = $this->getPointsForReason($reason);
 
-            if ($pointsPerAction != 0) {
+            if ($pointsPerAction !== 0) {
                 $countsByUser = (clone $query)->selectRaw('user_id, COUNT(*) as cnt')
                     ->groupBy('user_id')
                     ->pluck('cnt', 'user_id');
 
+                $decrements = [];
+
                 foreach ($countsByUser as $userId => $count) {
-                    LeaderboardUserTotal::where('user_id', $userId)
-                        ->decrement('points_total', $count * $pointsPerAction);
+                    $pts = (int) $count * $pointsPerAction;
+
+                    if ($pts !== 0) {
+                        $decrements[(int) $userId] = $pts;
+                    }
                 }
+
+                $this->decrementTotalsBulk($decrements);
             }
 
             $query->delete();
         });
+    }
+
+    /**
+     * Decrement leaderboard_user_totals for multiple users in chunked CASE updates.
+     *
+     * @param  array<int|string, int>  $decrements  Map of user_id => points to deduct (negative values add points)
+     */
+    public function decrementTotalsBulk(array $decrements): void
+    {
+        $nonZero = [];
+
+        foreach ($decrements as $userId => $points) {
+            $pts = (int) $points;
+
+            if ($pts !== 0) {
+                $nonZero[(int) $userId] = $pts;
+            }
+        }
+
+        if (empty($nonZero)) {
+            return;
+        }
+
+        $table = $this->db->getTablePrefix().'leaderboard_user_totals';
+
+        foreach (array_chunk($nonZero, 200, true) as $chunk) {
+            $caseSql = 'CASE user_id';
+            $bindings = [];
+            $userIds = [];
+
+            foreach ($chunk as $userId => $points) {
+                $uid = (int) $userId;
+                $pts = (int) $points;
+                $caseSql .= ' WHEN ? THEN ?';
+                $bindings[] = $uid;
+                $bindings[] = $pts;
+                $userIds[] = $uid;
+            }
+
+            $caseSql .= ' ELSE 0 END';
+            $placeholders = implode(',', array_fill(0, count($userIds), '?'));
+
+            $this->db->update(
+                "UPDATE {$table} SET points_total = points_total - ({$caseSql}) WHERE user_id IN ({$placeholders})",
+                array_merge($bindings, $userIds)
+            );
+        }
     }
 
     public function ensureUserTotal(User $user): void

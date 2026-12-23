@@ -3,10 +3,10 @@
 namespace HuseyinFiliz\Leaderboard\Listener;
 
 use Flarum\Discussion\Event\Deleted as DiscussionDeleted;
+use Flarum\Discussion\Event\Deleting as DiscussionDeleting;
 use Flarum\Post\Event\Deleted as PostDeleted;
 use Flarum\Post\Post;
 use HuseyinFiliz\Leaderboard\Model\LeaderboardPoint;
-use HuseyinFiliz\Leaderboard\Model\LeaderboardUserTotal;
 use HuseyinFiliz\Leaderboard\Service\PointService;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\ConnectionInterface;
@@ -20,6 +20,7 @@ class ContentDeletedListener
     public function subscribe(Dispatcher $events): void
     {
         $events->listen(PostDeleted::class, [$this, 'handlePostDeleted']);
+        $events->listen(DiscussionDeleting::class, [$this, 'handleDiscussionDeleting']);
         $events->listen(DiscussionDeleted::class, [$this, 'handleDiscussionDeleted']);
     }
 
@@ -40,6 +41,12 @@ class ContentDeletedListener
 
         // Also revoke any like/reaction/vote points tied to this post
         $this->revokeRelatedPoints($event->post->id);
+    }
+
+    public function handleDiscussionDeleting(DiscussionDeleting $event): void
+    {
+        // Run before the discussion is deleted so posts are still queryable prior to cascade deletion.
+        $this->revokeDiscussionPostPoints($event->discussion->id);
     }
 
     public function handleDiscussionDeleted(DiscussionDeleted $event): void
@@ -78,58 +85,56 @@ class ContentDeletedListener
 
     /**
      * When a discussion is deleted, Flarum cascades post deletion via SQL
-     * without firing individual PostDeleted events. We must manually find
-     * all post IDs that had leaderboard points and bulk-revoke them.
+     * without firing individual PostDeleted events. Bulk-revoke all post-level
+     * points for the discussion's posts in chunks before cascade removes them.
      */
     protected function revokeDiscussionPostPoints(int $discussionId): void
     {
-        // Get post IDs that belong to this discussion and have leaderboard points.
-        // Posts may already be cascade-deleted from DB, so we query leaderboard_points directly.
-        $postReasons = ['post_created', 'like_received', 'reaction_received', 'upvote_received', 'downvote_received'];
+        $postReasons = [
+            'post_created',
+            'like_received',
+            'like_given',
+            'reaction_received',
+            'reaction_given',
+            'upvote_received',
+            'downvote_received',
+        ];
 
-        // First, try to get post IDs from the posts table (before cascade runs)
-        $postIds = Post::where('discussion_id', $discussionId)->pluck('id')->all();
+        Post::where('discussion_id', $discussionId)
+            ->select('id')
+            ->chunkById(500, function ($posts) use ($postReasons) {
+                $chunk = $posts->pluck('id')->all();
 
-        if (empty($postIds)) {
-            return;
-        }
-
-        // Chunk to avoid memory issues on large discussions
-        foreach (array_chunk($postIds, 500) as $chunk) {
-            $this->db->transaction(function () use ($chunk, $postReasons) {
-                // Calculate per-user point decrements for this chunk
-                $rows = LeaderboardPoint::whereIn('subject_id', $chunk)
-                    ->where('subject_type', 'post')
-                    ->whereIn('reason', $postReasons)
-                    ->selectRaw('user_id, reason, COUNT(*) as cnt')
-                    ->groupBy('user_id', 'reason')
-                    ->get();
-
-                // Aggregate total points to deduct per user
-                $decrements = [];
-
-                foreach ($rows as $row) {
-                    $pts = $row->cnt * $this->pointService->getPointsForReason($row->reason);
-
-                    if ($pts != 0) {
-                        $decrements[$row->user_id] = ($decrements[$row->user_id] ?? 0) + $pts;
-                    }
+                if (empty($chunk)) {
+                    return;
                 }
 
-                // Delete point records for this chunk
-                LeaderboardPoint::whereIn('subject_id', $chunk)
-                    ->where('subject_type', 'post')
-                    ->whereIn('reason', $postReasons)
-                    ->delete();
+                $this->db->transaction(function () use ($chunk, $postReasons) {
+                    $rows = LeaderboardPoint::whereIn('subject_id', $chunk)
+                        ->where('subject_type', 'post')
+                        ->whereIn('reason', $postReasons)
+                        ->selectRaw('user_id, reason, COUNT(*) as cnt')
+                        ->groupBy('user_id', 'reason')
+                        ->get();
 
-                // Apply decrements
-                foreach ($decrements as $userId => $totalPts) {
-                    if ($totalPts != 0) {
-                        LeaderboardUserTotal::where('user_id', $userId)
-                            ->decrement('points_total', $totalPts);
+                    $decrements = [];
+
+                    foreach ($rows as $row) {
+                        $pts = (int) $row->cnt * $this->pointService->getPointsForReason($row->reason);
+
+                        if ($pts !== 0) {
+                            $userId = (int) $row->user_id;
+                            $decrements[$userId] = ($decrements[$userId] ?? 0) + $pts;
+                        }
                     }
-                }
+
+                    LeaderboardPoint::whereIn('subject_id', $chunk)
+                        ->where('subject_type', 'post')
+                        ->whereIn('reason', $postReasons)
+                        ->delete();
+
+                    $this->pointService->decrementTotalsBulk($decrements);
+                });
             });
-        }
     }
 }
